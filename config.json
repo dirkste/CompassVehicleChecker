@@ -1,0 +1,5 @@
+{
+  "delay_seconds": 4,
+  "default_timeout": 10,
+  "implicit_wait": 5
+}
