@@ -1,3 +1,7 @@
+# ==============================================================================
+# Python
+# ==============================================================================
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[cod]
@@ -20,52 +24,280 @@ parts/
 sdist/
 var/
 wheels/
+pip-wheel-metadata/
+share/python-wheels/
 *.egg-info/
 .installed.cfg
 *.egg
+MANIFEST
 
 # PyInstaller
 *.manifest
 *.spec
 
+# Installer logs
+pip-log.txt
+pip-delete-this-directory.txt
+
 # Unit test / coverage reports
 htmlcov/
 .tox/
+.nox/
 .coverage
 .coverage.*
 .cache
 nosetests.xml
 coverage.xml
 *.cover
+*.py,cover
 .hypothesis/
 .pytest_cache/
+pytestdebug.log
 
-# Selenium
+# ==============================================================================
+# Selenium & Browser Automation
+# ==============================================================================
+
+# Selenium logs
 *.log
 vehicle_status_checker.log
+selenium.log
+geckodriver.log
+chromedriver.log
 
-# Virtual environments
+# Screenshots (if automation captures them)
+screenshots/
+*.png
+*.jpg
+*.jpeg
+!docs/*.png
+!docs/*.jpg
+!README_assets/*.png
+
+# Screen recordings
+recordings/
+*.mp4
+*.avi
+*.webm
+
+# Browser profiles and cache
+browser_profile/
+browser_cache/
+.mozilla/
+.chrome/
+
+# WebDriver binaries (if not using webdriver-manager)
+drivers/
+chromedriver
+chromedriver.exe
+geckodriver
+geckodriver.exe
+msedgedriver
+msedgedriver.exe
+IEDriverServer.exe
+
+# Browser downloads during tests
+downloads/
+test_downloads/
+
+# ==============================================================================
+# Test Data & Reports
+# ==============================================================================
+
+# Test output files
+test_output/
+test_results/
+allure-results/
+allure-report/
+reports/
+*.xml
+*.html
+!requirements.txt
+
+# CSV files with sensitive data (keep template)
+mvas.csv
+*_actual.csv
+*_results.csv
+test_data/*.csv
+!mvas_template.csv
+!test_data/*_template.csv
+
+# Excel files
+*.xlsx
+*.xls
+!templates/*.xlsx
+
+# Database files
+*.db
+*.sqlite
+*.sqlite3
+
+# ==============================================================================
+# Credentials & Secrets (CRITICAL - NEVER COMMIT)
+# ==============================================================================
+
+# Credential files
+credentials.json
+secrets.json
+config_local.json
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+*.cert
+
+# Password files
+passwords.txt
+auth.txt
+tokens.txt
+
+# API keys
+api_keys.json
+.api_keys
+
+# ==============================================================================
+# Virtual Environments
+# ==============================================================================
+
 venv/
 ENV/
 env/
 .venv
+env.bak/
+venv.bak/
+pythonenv*
 
-# IDE
+# Conda
+.conda/
+
+# ==============================================================================
+# IDEs & Editors
+# ==============================================================================
+
+# VSCode
 .vscode/
+*.code-workspace
+
+# PyCharm
 .idea/
+*.iml
+*.iws
+*.ipr
+
+# Sublime Text
+*.sublime-project
+*.sublime-workspace
+
+# Vim
 *.swp
 *.swo
 *~
+.vim/
 
-# OS
+# Emacs
+*~
+\#*\#
+.\#*
+
+# Jupyter Notebook
+.ipynb_checkpoints
+*.ipynb
+
+# ==============================================================================
+# Operating System
+# ==============================================================================
+
+# macOS
 .DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Windows
 Thumbs.db
+Thumbs.db:encryptable
+ehthumbs.db
+ehthumbs_vista.db
+Desktop.ini
+$RECYCLE.BIN/
 
-# Credentials (IMPORTANT - never commit these)
-credentials.json
-secrets.json
-.env
+# Linux
+.directory
+.Trash-*
 
-# Temporary files
-*.txt.bak
+# ==============================================================================
+# Temporary & Backup Files
+# ==============================================================================
+
 *.tmp
+*.temp
+*.bak
+*.backup
+*.old
+*.orig
+*~
+*.txt.bak
+*.py.bak
+
+# ==============================================================================
+# Documentation Build
+# ==============================================================================
+
+# Sphinx documentation
+docs/_build/
+docs/_static/
+docs/_templates/
+
+# MkDocs
+site/
+
+# ==============================================================================
+# Project Specific
+# ==============================================================================
+
+# Keep .txt files that are part of the codebase but ignore user-created ones
+# (The .txt files in root are from your existing code, so we'll keep them)
+# If you want to ignore them later, uncomment:
+# *.txt
+# !requirements.txt
+
+# Archived runs
+archive/
+old/
+backup/
+
+# Large data files
+*.zip
+*.tar.gz
+*.rar
+*.7z
+!releases/*.zip
+
+# ==============================================================================
+# CI/CD
+# ==============================================================================
+
+# GitHub Actions
+.github/workflows/*.log
+
+# Jenkins
+.jenkins/
+
+# ==============================================================================
+# Miscellaneous
+# ==============================================================================
+
+# Logs and databases
+*.log
+*.sql
+*.sqlite
+
+# OS metadata
+.Spotlight-V100
+.Trashes
+
+# Node (if you add any JS tooling later)
+node_modules/
+package-lock.json
+yarn.lock
