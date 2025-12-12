@@ -8,7 +8,7 @@ from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.common.exceptions import TimeoutException, NoSuchElementException
 
-from utils.logger import log
+from utils.logger import app_log
 
 
 def safe_wait(driver, timeout, condition, desc="element"):
@@ -28,10 +28,10 @@ def safe_wait(driver, timeout, condition, desc="element"):
         element = WebDriverWait(driver, timeout).until(condition)
         return element
     except TimeoutException:
-        log.warning(f"Timeout waiting for {desc}")
+        app_log.warning(f"Timeout waiting for {desc}")
         return None
     except Exception as e:
-        log.error(f"Error waiting for {desc}: {e}")
+        app_log.error(f"Error waiting for {desc}: {e}")
         return None
 
 
@@ -74,13 +74,13 @@ def click_element(driver, locator, timeout=10, desc=None):
         )
         element.click()
         if desc:
-            log.info(f"Clicked {desc}")
+            app_log.info(f"Clicked {desc}")
         return True
     except TimeoutException:
-        log.warning(f"Timeout waiting to click {desc or 'element'}")
+        app_log.warning(f"Timeout waiting to click {desc or 'element'}")
         return False
     except Exception as e:
-        log.error(f"Error clicking {desc or 'element'}: {e}")
+        app_log.error(f"Error clicking {desc or 'element'}: {e}")
         return False
 
 
@@ -105,8 +105,8 @@ def send_text(driver, locator, text, timeout=10):
         element.send_keys(text)
         return True
     except TimeoutException:
-        log.warning(f"Timeout waiting to send text")
+        app_log.warning(f"Timeout waiting to send text")
         return False
     except Exception as e:
-        log.error(f"Error sending text: {e}")
+        app_log.error(f"Error sending text: {e}")
         return False

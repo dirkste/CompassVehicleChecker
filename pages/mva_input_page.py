@@ -1,6 +1,6 @@
 from selenium.webdriver.common.by import By
 
-from utils.logger import log
+from utils.logger import app_log
 from utils.ui_helpers import find_element
 
 
@@ -26,5 +26,5 @@ class MVAInputPage:
             except Exception:
                 continue
 
-        log.info(f"[MVA_INPUT] No candidate locator matched — input field not found")
+        app_log.info(f"[MVA_INPUT] No candidate locator matched — input field not found")
         return None  # swallow instead of raising

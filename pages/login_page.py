@@ -9,7 +9,7 @@ from selenium.webdriver.support import expected_conditions as EC
 
 from core.navigator import Navigator
 from utils.project_paths import ProjectPaths
-from utils.logger import log
+from utils.logger import app_log
 from utils.ui_helpers import click_element, safe_wait, send_text
 
 
@@ -26,7 +26,7 @@ class LoginPage:
     def is_logged_in(self):
         """Check if Compass Mobile session is already authenticated."""
         
-        log.info(f"[DEBUG] inside is_logged_in")
+        app_log.info(f"[DEBUG] inside is_logged_in")
         elems = self.driver.find_elements(By.XPATH, "//span[contains(text(),'Compass Mobile')]")
         return len(elems) > 0
 
@@ -37,10 +37,10 @@ class LoginPage:
         )
 
         if self.is_logged_in():
-            log.info("[LOGIN] Session already authenticated - reusing it.")
+            app_log.info("[LOGIN] Session already authenticated - reusing it.")
             return {"status": "ok"}
         else:
-            log.info("[LOGIN] No active session - performing login()...")
+            app_log.info("[LOGIN] No active session - performing login()...")
             return self.login(username, password, login_id)
 
     def enter_wwid(self, login_id: str):
@@ -56,7 +56,7 @@ class LoginPage:
             )
 
         except TimeoutException:
-            log.warning(f"[LOGIN][WARN] Timed out waiting for WWID field")
+            app_log.warning(f"[LOGIN][WARN] Timed out waiting for WWID field")
             return {"status": "failed", "reason": "wwid_field_timeout"}
 
         try:
@@ -73,22 +73,22 @@ class LoginPage:
                 By.CSS_SELECTOR, "input[class*='fleet-operations-pwa__text-input__']"
             )
             if not click_element(self.driver, (By.XPATH, "//button[.//span[normalize-space()='Submit']]")):
-                log.warning(f"[LOGIN][WARN] Could not click WWID submit button")
+                app_log.warning(f"[LOGIN][WARN] Could not click WWID submit button")
                 return {"status": "failed", "reason": "wwid_submit_failed"}
-            log.info(f"[LOGIN] WWID submitted via button")
+            app_log.info(f"[LOGIN] WWID submitted via button")
             return {"status": "ok"}
             # time.sleep(5)
 
 
         except Exception as e:
-            log.error(f"[LOGIN][ERROR] Unexpected error entering WWID: {e}")
+            app_log.error(f"[LOGIN][ERROR] Unexpected error entering WWID: {e}")
             return {"status": "failed", "reason": "exception"}
 
     def login(self, username: str, password: str, login_id: str):
         """Perform login flow: email -> password -> stay signed in"""
         # Navigation via Navigator (SRP)
         
-        log.info(f"[DEBUG] inside login()")
+        app_log.info(f"[DEBUG] inside login()")
         Navigator(self.driver).go_to(
             "https://avisbudget.palantirfoundry.com/multipass/login", label="Login page"
         )
@@ -101,14 +101,14 @@ class LoginPage:
             "email_field",
         )
         if not email_field:
-            log.warning(f"[LOGIN] Email field not found (timeout)")
+            app_log.warning(f"[LOGIN] Email field not found (timeout)")
             return {"status": "failed", "reason": "timeout_email_field"}
 
-        log.info(f"[LOGIN] Typing email: {username}")
+        app_log.info(f"[LOGIN] Typing email: {username}")
         email_field.send_keys(username)
 
         ## Click Next button to proceed to password
-        log.info(f"[LOGIN] Clicking Next button after email")
+        app_log.info(f"[LOGIN] Clicking Next button after email")
 
         if not click_element(self.driver, (By.ID, "idSIButton9")):            
             return {"status": "failed", "reason": "timeout_next_button"}
@@ -123,18 +123,36 @@ class LoginPage:
         
 
         if not password_field:
-            log.warning(f"[LOGIN] Password field not found (timeout)")
+            app_log.warning(f"[LOGIN] Password field not found (timeout)")
             return {"status": "failed", "reason": "timeout_password_field"}
 
-        log.info(f"[LOGIN] Typing password")
+        app_log.info(f"[LOGIN] Typing password")
         password_field.send_keys(password)
-        log.info(f"[LOGIN] Password entered")
+        app_log.info(f"[LOGIN] Password entered")
 
-        log.info("[LOGIN] Clicking Sign in after password")
-        if not click_element(self.driver, (By.ID, "idSIButton9"), desc="Sign in button"):
-            return {"status": "failed", "reason": "click_password_next"}
+        app_log.info("[LOGIN] Clicking Sign in after password")
+        
+        # Retry logic for Sign in button (MS login can refresh the page)
+        max_retries = 3
+        for attempt in range(max_retries):
+            try:
+                if click_element(self.driver, (By.ID, "idSIButton9"), desc="Sign in button"):
+                    break
+                
+                if attempt < max_retries - 1:
+                    app_log.debug(f"[LOGIN] Sign in button click attempt {attempt + 1} failed, retrying...")
+                    time.sleep(1)
+                else:
+                    return {"status": "failed", "reason": "click_password_next"}
+            except Exception as e:
+                if attempt < max_retries - 1:
+                    app_log.debug(f"[LOGIN] Sign in button exception on attempt {attempt + 1}: {e}, retrying...")
+                    time.sleep(1)
+                else:
+                    app_log.error(f"[LOGIN] Sign in button failed after {max_retries} attempts")
+                    return {"status": "failed", "reason": "click_password_next"}
 
-        log.info(f"[LOGIN] Clicked Sign in appears to have worked")
+        app_log.info(f"[LOGIN] Clicked Sign in appears to have worked")
         time.sleep(2)
 
         # --- Stay signed in? ---
@@ -145,11 +163,11 @@ class LoginPage:
             "stay_signed_in_no",
         )
         if no_btn:
-            log.info(f"[LOGIN] Dismissing 'Stay signed in?' dialog with No")
+            app_log.info(f"[LOGIN] Dismissing 'Stay signed in?' dialog with No")
             no_btn.click()
             time.sleep(1)
         else:
-            log.info(f"[LOGIN] 'Stay signed in?' dialog not shown")
+            app_log.info(f"[LOGIN] 'Stay signed in?' dialog not shown")
 
         return {"status": "ok"}
 
@@ -168,13 +186,13 @@ class LoginPage:
         )
 
         if not mobile_btn:
-            log.warning(f"[LOGIN][WARN] Compass Mobile button not found")
+            app_log.warning(f"[LOGIN][WARN] Compass Mobile button not found")
             return {"status": "failed", "reason": "compass_mobile_button_missing"}
 
         # Save current tab count
         prev_tabs = len(self.driver.window_handles)
 
-        log.info(f"[LOGIN] Clicking Compass Mobile button")
+        app_log.info(f"[LOGIN] Clicking Compass Mobile button")
         mobile_btn.click()
 
         safe_wait(
@@ -188,14 +206,14 @@ class LoginPage:
         # Confirm new tab appeared
         curr_tabs = len(self.driver.window_handles)
         if curr_tabs <= prev_tabs:
-            log.warning(
+            app_log.warning(
                 "[LOGIN][WARN] No new tab detected after clicking Compass Mobile"
             )
             return {"status": "failed", "reason": "no_new_tab"}
 
         # Switch to newest tab
         self.driver.switch_to.window(self.driver.window_handles[-1])
-        log.info(f"[LOGIN] Switched to Compass Mobile tab")
+        app_log.info(f"[LOGIN] Switched to Compass Mobile tab")
 
         # Verify WWID field exists
         wwid_field = safe_wait(
@@ -207,17 +225,17 @@ class LoginPage:
             "wwid_input_field",
         )
         if not wwid_field:
-            log.warning(
+            app_log.warning(
                 "[LOGIN][WARN] WWID input not found after Compass Mobile launch"
             )
             return {"status": "failed", "reason": "wwid_field_missing"}
 
-        log.info(f"[LOGIN] WWID input field detected")
+        app_log.info(f"[LOGIN] WWID input field detected")
         return {"status": "ok"}
 
     def ensure_user_context(self, login_id: str):
         """Ensure WWID is entered once Compass Mobile is loaded."""
-        log.info(f"[LOGIN] Proceeding to WWID entry")
+        app_log.info(f"[LOGIN] Proceeding to WWID entry")
         return self.enter_wwid(login_id)
 
     def ensure_ready(self, username: str, password: str, login_id: str):
@@ -227,10 +245,10 @@ class LoginPage:
         2) go_to_mobile_home
         3) ensure_user_context(WWID)
         """
-        log.info(f"[DEBUG] before ensure_logged_in")
+        app_log.info(f"[DEBUG] before ensure_logged_in")
 
         res = self.ensure_logged_in(username, password, login_id)
-        log.debug(f"[LOGIN] ensure_logged_in -> {res}")
+        app_log.debug(f"[LOGIN] ensure_logged_in -> {res}")
         time.sleep(self.delay_seconds)
         if res["status"] != "ok":
             return res

@@ -4,7 +4,7 @@ Navigator utility for page navigation.
 Provides navigation functionality with logging.
 """
 
-from utils.logger import log
+from utils.logger import app_log
 
 
 class Navigator:
@@ -22,8 +22,8 @@ class Navigator:
             label: Optional label for logging
         """
         if label:
-            log.info(f"Navigating to {label}: {url}")
+            app_log.info(f"Navigating to {label}: {url}")
         else:
-            log.info(f"Navigating to {url}")
+            app_log.info(f"Navigating to {url}")
         
         self.driver.get(url)

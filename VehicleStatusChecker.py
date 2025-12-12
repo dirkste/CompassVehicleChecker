@@ -16,46 +16,59 @@ from datetime import datetime
 from selenium import webdriver
 from selenium.webdriver.common.keys import Keys
 
-from login_page import LoginPage
-from mva_input_page import MVAInputPage
-from VehicleDashboardPage import VehicleDashboardPage
+from utils.logger import app_log, audit_log
+from pages.login_page import LoginPage
+from pages.mva_input_page import MVAInputPage
+from pages.VehicleDashboardPage import VehicleDashboardPage
 
 
-class CustomFormatter(logging.Formatter):
-    """Custom formatter to match the strict MM/DD/YYYY HH:MM: [LEVEL] Message format."""
-    
+class AuditFormatter(logging.Formatter):
+    """Custom formatter for data audit log: {date}{time}: {Data Check} {Result}"""
     def format(self, record):
-        # Get current time in MM/DD/YYYY HH:MM format
-        timestamp = datetime.now().strftime("%m/%d/%Y %H:%M")
-        
-        # Format: MM/DD/YYYY HH:MM: [LEVEL] Message
-        log_message = f"{timestamp}: [{record.levelname}] {record.getMessage()}"
-        
-        return log_message
+        timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        return f"{timestamp}: {record.getMessage()}"
+
+
+class AppFormatter(logging.Formatter):
+    """Standard formatter for application log."""
+    def format(self, record):
+        timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        return f"{timestamp} [{record.levelname}] {record.name}: {record.getMessage()}"
 
 
 def setup_logging():
-    """Configure logging with strict date/time format."""
-    # Create logger
-    logger = logging.getLogger()
-    logger.setLevel(logging.INFO)
+    """Configure separate loggers for application and audit."""
+    # 1. Configure Application Logger (Technical)
+    app_log.setLevel(logging.INFO)
+    app_log.propagate = False  # Don't propagate to root
     
-    # Remove existing handlers to avoid duplicates
-    logger.handlers.clear()
+    # App File Handler
+    app_handler = logging.FileHandler('application.log', mode='a')
+    app_handler.setFormatter(AppFormatter())
+    app_log.addHandler(app_handler)
     
-    # Console handler
+    # App Console Handler (Optional: also print technical logs to console)
     console_handler = logging.StreamHandler()
-    console_handler.setLevel(logging.INFO)
-    console_handler.setFormatter(CustomFormatter())
-    logger.addHandler(console_handler)
+    console_handler.setFormatter(AppFormatter())
+    app_log.addHandler(console_handler)
+
+    # 2. Configure Audit Logger (Data)
+    audit_log.setLevel(logging.INFO)
+    audit_log.propagate = False
     
-    # File handler (optional - logs to file as well)
-    file_handler = logging.FileHandler('vehicle_status_checker.log', mode='a')
-    file_handler.setLevel(logging.INFO)
-    file_handler.setFormatter(CustomFormatter())
-    logger.addHandler(file_handler)
+    # Audit File Handler
+    audit_handler = logging.FileHandler('data_audit.log', mode='a')
+    audit_handler.setFormatter(AuditFormatter())
+    audit_log.addHandler(audit_handler)
     
-    return logger
+    # Audit Console Handler (Print data results to console too)
+    audit_console = logging.StreamHandler()
+    audit_console.setFormatter(AuditFormatter())
+    audit_log.addHandler(audit_console)
+    
+    # Silence external libraries in app log
+    logging.getLogger("selenium").setLevel(logging.ERROR)
+    logging.getLogger("urllib3").setLevel(logging.ERROR)
 
 
 def print_session_header():
@@ -130,9 +143,17 @@ def search_mva(driver, mva_input_page, mva):
         input_field.send_keys(Keys.RETURN)
         logging.info(f"Submitted search for MVA: {mva}")
         
-        # Wait for UI to populate (as specified: ~5 seconds)
-        logging.info("Waiting 5 seconds for UI to populate...")
-        time.sleep(5)
+        # Wait for UI to populate (increased wait time for slow loading)
+        logging.info("Waiting 15 seconds for UI to populate...")
+        time.sleep(15)
+        
+        # Debug: Save page source to see what's actually displayed
+        try:
+            with open(f"page_source_{mva}.html", "w", encoding="utf-8") as f:
+                f.write(driver.page_source)
+            logging.info(f"Saved page source to page_source_{mva}.html for debugging")
+        except Exception as e:
+            logging.warning(f"Could not save page source: {e}")
         
         return True
         
@@ -164,18 +185,18 @@ def main():
     print_session_header()
     
     # Setup logging
-    logger = setup_logging()
+    setup_logging()
     
-    logging.info("Starting Vehicle Status Checker")
+    app_log.info("Starting Vehicle Status Checker")
     
     # Read MVAs from CSV
-    mvas = read_mvas_from_csv('mvas.csv')
+    mvas = read_mvas_from_csv('mvas_test.csv')
     
     if not mvas:
-        logging.error("No MVAs to process. Exiting.")
+        app_log.error("No MVAs to process. Exiting.")
         return
     
-    logging.info(f"Processing {len(mvas)} MVAs")
+    app_log.info(f"Processing {len(mvas)} MVAs")
     
     # Initialize WebDriver (Chrome example - adjust as needed)
     driver = None
@@ -183,41 +204,50 @@ def main():
     try:
         # Setup Chrome driver
         options = webdriver.ChromeOptions()
+        options.add_argument("--incognito")  # Equivalent to --inprivate
+        options.add_argument("--start-maximized")
+        # Suppress browser logging (DevTools listening, etc.)
+        options.add_experimental_option('excludeSwitches', ['enable-logging'])
+        # Suppress geolocation prompts
+        options.add_experimental_option("prefs", {
+            "profile.default_content_setting_values.geolocation": 2
+        })
+        
         # Uncomment the next line to run headless
         # options.add_argument('--headless')
-        driver = webdriver.Chrome(options=options)
-        driver.maximize_window()
         
-        logging.info("WebDriver initialized successfully")
+        driver = webdriver.Chrome(options=options)
+        # driver.maximize_window() # Handled by options
+        
+        app_log.info("Chrome WebDriver initialized successfully")
         
         # Initialize page objects
         login_page = LoginPage(driver)
         mva_input_page = MVAInputPage(driver)
         dashboard_page = VehicleDashboardPage(driver)
         
-        # TODO: Replace with actual credentials
-        # These should be loaded from environment variables or config file
-        USERNAME = "your.email@company.com"
-        PASSWORD = "your_password"
-        WWID = "your_wwid"
+        # Credentials for E2E testing
+        USERNAME = "xe96693@co.abg.com"
+        PASSWORD = "Eds12345!"
+        WWID = "e96693"
         
-        logging.info("Performing login...")
+        app_log.info("Performing login...")
         login_result = login_page.ensure_ready(USERNAME, PASSWORD, WWID)
         
         if login_result.get("status") != "ok":
-            logging.error(f"Login failed: {login_result.get('reason', 'Unknown')}")
+            app_log.error(f"Login failed: {login_result.get('reason', 'Unknown')}")
             return
         
-        logging.info("Login successful - ready to process MVAs")
+        app_log.info("Login successful - ready to process MVAs")
         
         # Process each MVA
         results = []
         for idx, mva in enumerate(mvas, 1):
-            logging.info(f"Processing MVA {idx}/{len(mvas)}: {mva}")
+            app_log.info(f"Processing MVA {idx}/{len(mvas)}: {mva}")
             
             # Search for the MVA
             if not search_mva(driver, mva_input_page, mva):
-                logging.error(f"Failed to search for MVA {mva} - skipping")
+                app_log.error(f"Failed to search for MVA {mva} - skipping")
                 results.append({
                     "mva": mva,
                     "passed": False,
@@ -231,47 +261,27 @@ def main():
             
             # Log the result
             if validation_result["passed"]:
-                logging.info(f"MVA {mva}: PASS")
+                audit_log.info(f"MVA {mva}: PASS\n")
             else:
                 failure_details = "; ".join(validation_result["failure_reasons"])
-                logging.error(f"MVA {mva}: FAIL - {failure_details}")
+                audit_log.info(f"MVA {mva}: FAIL - {failure_details}\n")
             
             # Clear search for next iteration (except on last MVA)
             if idx < len(mvas):
                 clear_search(driver, mva_input_page)
                 time.sleep(1)  # Brief pause between searches
         
-        # Summary
-        logging.info("=" * 80)
-        logging.info("VALIDATION SUMMARY")
-        logging.info("=" * 80)
-        
-        passed_count = sum(1 for r in results if r["passed"])
-        failed_count = len(results) - passed_count
-        
-        logging.info(f"Total MVAs processed: {len(results)}")
-        logging.info(f"Passed: {passed_count}")
-        logging.info(f"Failed: {failed_count}")
-        
-        # List failed MVAs with reasons
-        if failed_count > 0:
-            logging.info("\nFailed MVAs:")
-            for result in results:
-                if not result["passed"]:
-                    reasons = "; ".join(result["failure_reasons"])
-                    logging.info(f"  - {result['mva']}: {reasons}")
-        
-        logging.info("Vehicle Status Checker completed")
+        app_log.info("Vehicle Status Checker completed")
         
     except Exception as e:
-        logging.error(f"Fatal error in main execution: {e}")
+        app_log.error(f"Fatal error in main execution: {e}")
         import traceback
         traceback.print_exc()
         
     finally:
         # Cleanup
         if driver:
-            logging.info("Closing WebDriver")
+            app_log.info("Closing WebDriver")
             driver.quit()
 
 
